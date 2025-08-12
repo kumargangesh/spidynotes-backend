@@ -116,11 +116,60 @@ router.post("/getallusers", [
 
     const users = await User.find();
 
-    res.status(200).send({User});
+    res.status(200).send({ User });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
+
+
+// endpoint to login user using POST request and endpoint "/mern/auth/login", no login required
+
+router.post("/updatePassword", [
+  body("email", "enter a valid email").isEmail(),
+  body("password", "password length should be grater than 5").isLength({ min: 5 })
+], async (req, res) => {
+  const error = validationResult(req); // getting errors from validationResult
+  if (!error.isEmpty()) return res.status(400).json({ error: error.array() });
+  // returning status 400, with json message for errors received from errors array
+
+  try {
+
+    const { email, password } = req.body; // destructuring user's email and password from req.body
+
+    let success = false;
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      success = false;
+      res.status(400).json({ success, message: "Login with correct credintials" });
+    }
+
+    var salt = await bcrypt.genSalt(10); // this is the salt 
+    var securePassword = await bcrypt.hash(password, salt); // creating a secure password, using hash function of bcrypt and passing the plain password and genaredt salt
+
+    await User.updateOne({
+      'password' : securePassword
+    });
+
+    const data = { // data object consisting of newly created user, whose id receiving from database
+      user: {
+        id: user.id
+      }
+    };
+
+    const authToken = jwt.sign(data, JWT_SIGN); // generating the token, to pass reather the whole user
+
+    success = true;
+
+    res.status(200).json({ success, authToken, message: "Password changed successfully" }); // sending the authToken, when it found successfully
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
 
 // endpoint to get logedin user details using POST request and endpoint "/mern/auth/getUser", login required
 
